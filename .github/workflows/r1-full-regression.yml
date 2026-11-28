@@ -1,0 +1,50 @@
+name: R1 full DOR stack regression
+on:
+  push:
+    branches: ['research/r1-experimental-evidence']
+    paths: ['src/**','tests/**','engines/**','scripts/**','pyproject.toml','.github/workflows/r1-full-regression.yml']
+permissions:
+  contents: read
+jobs:
+  full-stack:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env:
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+      OPENBLAS_NUM_THREADS: '2'
+      PYTEST_DISABLE_PLUGIN_AUTOLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CPU torch and pinned numerical dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p r1-regression
+          git rev-parse HEAD > r1-regression/revision.txt
+          python -m pip install torch==2.10.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install numpy==2.2.6 scipy==1.15.3 pandas==2.2.3 scikit-learn==1.6.1 pytest==8.3.5 lxml==5.4.0 sympy==1.14.0
+          python -m pip install -e engines/isgn -e engines/m2n -e engines/fec -e .
+          python -m pip check
+          python -m pip freeze > r1-regression/pip-freeze.txt
+      - name: Run existing complete component test driver
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/verify_all_tests.py 2>&1 | tee r1-regression/full-stack.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r1-full-dor-${{ matrix.os }}
+          path: r1-regression/
+          if-no-files-found: error
+          retention-days: 30
