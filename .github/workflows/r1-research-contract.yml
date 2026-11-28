@@ -28,3 +28,5 @@ jobs:
           assert subprocess.check_output(["git","rev-parse","HEAD:src/dor/multi_action_policy.py"], text=True).strip() == "cee9678bebca45f42fc72164a410e3de079806e3"
       - name: Focused research contract tests
         run: python -m unittest discover -s tests -p test_r1_multi_action_policy.py -v
+      - name: Unequal-cost exact budget optimizer tests
+        run: python -m unittest discover -s tests -p test_r1_cost_budget_policy.py -v
