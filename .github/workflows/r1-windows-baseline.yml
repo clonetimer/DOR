@@ -1,0 +1,48 @@
+name: R1 Windows DOR stack baseline attribution
+on:
+  push:
+    branches: ['research/r1-experimental-evidence']
+    paths: ['.github/workflows/r1-windows-baseline.yml','scripts/r1_windows_attribution.py']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+      OPENBLAS_NUM_THREADS: '2'
+      PYTEST_DISABLE_PLUGIN_AUTOLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 604fea653fb9f3f640ac2693496fff24d5dcd097
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Same pinned numerical test dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          git -C baseline rev-parse HEAD > evidence/baseline-revision.txt
+          git -C candidate rev-parse HEAD > evidence/candidate-revision.txt
+          python -m pip install torch==2.10.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install numpy==2.2.6 scipy==1.15.3 pandas==2.2.3 scikit-learn==1.6.1 pytest==8.3.5 lxml==5.4.0 sympy==1.14.0
+          python -m pip freeze > evidence/pip-freeze.txt
+      - name: Run all four component suites in both revisions and compare
+        run: python candidate/scripts/r1_windows_attribution.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r1-dor-windows-baseline-attribution
+          path: evidence/
+          retention-days: 30
+          if-no-files-found: error
